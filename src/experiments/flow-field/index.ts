@@ -1,7 +1,7 @@
 import { createSurface } from "../../lib/canvas";
 import { startLoop } from "../../lib/loop";
 import type { Experiment } from "../../types";
-import { BrushField } from "./brush";
+import { PathField } from "./path-field";
 
 interface Particle {
   x: number;
@@ -12,16 +12,20 @@ interface Particle {
 
 /** Steps to simulate up front when motion is reduced, so the still frame shows trails. */
 const STILL_STEPS = 240;
-/** How strongly drawn strokes override the generated field (1 = equal weight). */
-const STEER = 3;
+/** How much a drawn path overrides the generated field; below 1 keeps a little organic wobble. */
+const DRAWN_WEIGHT = 0.92;
 /** Pointer travel (px) that turns a tap into a drag. */
 const DRAG_THRESHOLD = 6;
+/** Share of respawning particles placed on the drawn path, so its shape fills in. */
+const FEED = 0.35;
+/** Extra speed right on the drawn path (1 = twice as fast). */
+const CURRENT_BOOST = 1;
 
 const experiment: Experiment = {
   meta: {
     title: "Flow field",
     description:
-      "Particles drift along an invisible current, leaving glowing trails. Drag to steer the current; tap to start fresh.",
+      "Particles drift along an invisible current, leaving glowing trails. Draw a path and the whole flow reshapes to follow it; tap to start fresh.",
     tags: ["canvas", "generative", "particles", "pointer"],
     created: "2026-12-04",
   },
@@ -31,11 +35,11 @@ const experiment: Experiment = {
     let hue = Math.random() * 360;
     let particles: Particle[] = [];
     let ready = false;
-    const brush = new BrushField(24, 70);
+    const field = new PathField(28);
 
     const spawn = (p: Particle, w: number, h: number) => {
-      p.x = Math.random() * w;
-      p.y = Math.random() * h;
+      const onPath = Math.random() < FEED ? field.randomPoint() : null;
+      [p.x, p.y] = onPath ?? [Math.random() * w, Math.random() * h];
       p.age = 0;
       p.life = 2 + Math.random() * 4;
     };
@@ -51,7 +55,7 @@ const experiment: Experiment = {
         p.age = Math.random() * p.life;
         return p;
       });
-      brush.resize(w, h);
+      field.resize(w, h);
       // Resizing clears the canvas, so a still frame has to be re-simulated.
       if (ready && opts.reducedMotion) drawStill();
     });
@@ -69,6 +73,7 @@ const experiment: Experiment = {
     let frame = 0;
     const step = (t: number, dt: number) => {
       const { width: w, height: h } = surface;
+      field.update(dt);
       // A light per-frame fade gives long trails, but 8-bit rounding stalls it
       // ~7 levels above the background, leaving a grey haze. A periodic stronger
       // fade pushes those leftovers down to an invisible level.
@@ -77,17 +82,23 @@ const experiment: Experiment = {
       ctx.fillStyle = `rgba(0, 0, 0, ${frame % 8 === 0 ? 0.2 : 0.06})`;
       ctx.fillRect(0, 0, w, h);
       ctx.globalCompositeOperation = "lighter";
-      ctx.lineWidth = opts.preview ? 1 : 1.2;
+      const baseWidth = opts.preview ? 1 : 1.2;
       for (const p of particles) {
         const base = angleAt(p.x, p.y, t);
-        const [bx, by] = brush.sample(p.x, p.y);
+        // Where a path has been drawn, its field takes over from the generated one.
+        const drawn = field.sample(p.x, p.y);
+        const k = DRAWN_WEIGHT * Math.min(Math.hypot(drawn.x, drawn.y), 1);
         const a = Math.atan2(
-          Math.sin(base) + by * STEER,
-          Math.cos(base) + bx * STEER,
+          Math.sin(base) * (1 - k) + drawn.y * DRAWN_WEIGHT,
+          Math.cos(base) * (1 - k) + drawn.x * DRAWN_WEIGHT,
         );
-        const nx = p.x + Math.cos(a) * speed * dt;
-        const ny = p.y + Math.sin(a) * speed * dt;
-        ctx.strokeStyle = `hsl(${hue + a * 25} 75% 60% / 0.35)`;
+        // Particles on the path itself run faster and glow so the shape reads clearly.
+        const m = drawn.glow;
+        const v = speed * (1 + m * CURRENT_BOOST) * dt;
+        const nx = p.x + Math.cos(a) * v;
+        const ny = p.y + Math.sin(a) * v;
+        ctx.lineWidth = baseWidth + m;
+        ctx.strokeStyle = `hsl(${hue + a * 25} 80% ${60 + m * 12}% / ${0.35 + m * 0.4})`;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(nx, ny);
@@ -104,36 +115,41 @@ const experiment: Experiment = {
     const reshape = () => {
       seed = Math.random() * 1000;
       hue = (hue + 70 + Math.random() * 80) % 360;
-      brush.clear();
+      field.clear();
     };
 
-    let drag: { x: number; y: number; travel: number } | null = null;
+    let drag: { x: number; y: number; drawing: boolean } | null = null;
     const local = (e: PointerEvent) => {
       const rect = el.getBoundingClientRect();
       return { x: e.clientX - rect.left, y: e.clientY - rect.top };
     };
     const onDown = (e: PointerEvent) => {
       el.setPointerCapture(e.pointerId);
-      drag = { ...local(e), travel: 0 };
+      drag = { ...local(e), drawing: false };
     };
     const onMove = (e: PointerEvent) => {
       if (!drag) return;
       const { x, y } = local(e);
-      brush.stroke(drag.x, drag.y, x, y);
-      drag.travel += Math.hypot(x - drag.x, y - drag.y);
+      if (!drag.drawing) {
+        // Only replace the current drawing once this is clearly a drag, not a tap.
+        if (Math.hypot(x - drag.x, y - drag.y) < DRAG_THRESHOLD) return;
+        drag.drawing = true;
+        field.begin(drag.x, drag.y);
+      }
+      field.extend(x, y);
       drag.x = x;
       drag.y = y;
-      // Seed a few particles under the cursor so the stroke shows up immediately.
+      // Seed a few particles under the cursor so the path shows up as it's drawn.
       for (let i = 0; i < 4; i++) {
         const p = particles[Math.floor(Math.random() * particles.length)];
         if (!p) break;
-        p.x = x + (Math.random() - 0.5) * 30;
-        p.y = y + (Math.random() - 0.5) * 30;
+        p.x = x + (Math.random() - 0.5) * 20;
+        p.y = y + (Math.random() - 0.5) * 20;
         p.age = 0;
       }
     };
     const onUp = () => {
-      if (drag && drag.travel < DRAG_THRESHOLD) reshape();
+      if (drag && !drag.drawing) reshape();
       drag = null;
     };
     const onCancel = () => (drag = null);
