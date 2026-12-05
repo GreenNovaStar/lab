@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { rippleForce, type RippleShape } from "./ripple";
+import {
+  rippleForce,
+  type RippleShape,
+} from "../../../src/experiments/dot-field/ripple";
 
 const shape: RippleShape = {
   speed: 500,

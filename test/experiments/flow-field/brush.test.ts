@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BrushField } from "./brush";
+import { BrushField } from "../../../src/experiments/flow-field/brush";
 
 const field = () => {
   const f = new BrushField(20, 80);

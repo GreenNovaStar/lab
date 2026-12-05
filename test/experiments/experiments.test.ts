@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { experiments } from "../registry";
+import { experiments } from "../../src/registry";
 
 // jsdom has no canvas implementation; a context whose methods are all no-ops is enough here.
 const fakeContext = new Proxy(

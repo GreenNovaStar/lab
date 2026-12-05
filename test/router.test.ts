@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { experimentHref, parseRoute } from "./router";
+import { experimentHref, parseRoute } from "../src/router";
 
 describe("parseRoute", () => {
   it.each(["", "#", "#/", "#//"])("treats %j as the gallery", (hash) => {

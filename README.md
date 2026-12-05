@@ -56,7 +56,7 @@ export default experiment;
 - `preview: true` means a small gallery thumbnail. Keep it light and skip input handling.
 - `reducedMotion: true` means render a still (or near-still) version.
 - For canvas pieces, `createSurface` (`src/lib/canvas.ts`) gives a DPR-aware canvas that tracks its container, and `startLoop` (`src/lib/loop.ts`) handles the frame loop, preview throttling, and reduced motion.
-- `src/experiments/experiments.test.ts` automatically mounts every experiment and checks it cleans up after itself.
+- `test/experiments/experiments.test.ts` automatically mounts every experiment and checks it cleans up after itself.
 
 ## Deploy
 

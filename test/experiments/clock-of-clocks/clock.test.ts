@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { assignHands, clockwiseDelta, clockwiseTo, PATTERNS } from "./angles";
+import {
+  assignHands,
+  clockwiseDelta,
+  clockwiseTo,
+  PATTERNS,
+} from "../../../src/experiments/clock-of-clocks/angles";
 import {
   DIGIT_COLS,
   DIGIT_ROWS,
@@ -7,7 +12,7 @@ import {
   GLYPH_ANGLES,
   timeDigits,
   type Glyph,
-} from "./digits";
+} from "../../../src/experiments/clock-of-clocks/digits";
 
 const DIRS: Record<number, [dr: number, dc: number]> = {
   0: [-1, 0],

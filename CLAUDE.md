@@ -21,8 +21,9 @@ Gallery of small interactive web experiments. Vite + vanilla TypeScript (strict)
 
 ## Conventions
 
+- Tests live in `test/`, mirroring the `src/` layout (e.g. `src/experiments/dot-field/ripple.ts` → `test/experiments/dot-field/ripple.test.ts`).
 - Each experiment lives in its own folder and default-exports an `Experiment`. Helper modules and `style.css` sit beside `index.ts`. Prefix CSS classes per experiment (e.g. `coc-`).
-- `mount` must remove everything it created: DOM, listeners, timers, rAF. `experiments.test.ts` enforces this for every experiment automatically.
+- `mount` must remove everything it created: DOM, listeners, timers, rAF. `test/experiments/experiments.test.ts` enforces this for every experiment automatically.
 - Hosts are `container-type: size`, so experiments can size with `cq*` units.
 - Under reduced motion, a canvas resize clears the still frame. Call `loop.redraw()` (or re-simulate) from the `createSurface` resize callback.
 - `base: './'` in `vite.config.ts` plus hash routing lets the build run under any GitHub Pages path.

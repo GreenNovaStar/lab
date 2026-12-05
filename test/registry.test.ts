@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildRegistry, experiments } from "./registry";
-import type { Experiment } from "./types";
+import { buildRegistry, experiments } from "../src/registry";
+import type { Experiment } from "../src/types";
 
 const fake = (title: string, created: string): { default: Experiment } => ({
   default: {
