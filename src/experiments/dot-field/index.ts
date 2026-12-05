@@ -14,8 +14,6 @@ interface Dot {
 
 const STIFFNESS = 38;
 const DAMPING = 7;
-/** Seconds without pointer movement before the autopilot takes over again. */
-const IDLE_S = 2.5;
 /** Rapid clicking keeps at most this many rings alive, bounding per-frame cost. */
 const MAX_RIPPLES = 12;
 /** Gallery previews fire a ripple this often so the effect is visible without input. */
@@ -75,16 +73,18 @@ const experiment: Experiment = {
     });
     const { ctx } = surface;
 
-    const pointer = { x: -1e4, y: -1e4, lastMove: -Infinity };
+    // Parked far off-canvas when there's no pointer, so it pushes nothing.
+    const OFF = -1e4;
+    const pointer = { x: OFF, y: OFF };
     let clock = 0;
     const toLocal = (e: PointerEvent) => {
       const rect = el.getBoundingClientRect();
       return { x: e.clientX - rect.left, y: e.clientY - rect.top };
     };
     const onMove = (e: PointerEvent) => {
-      Object.assign(pointer, toLocal(e), { lastMove: clock });
+      Object.assign(pointer, toLocal(e));
     };
-    const onLeave = () => (pointer.lastMove = -Infinity);
+    const onLeave = () => Object.assign(pointer, { x: OFF, y: OFF });
     const onDown = (e: PointerEvent) => {
       ripples.push({ ...toLocal(e), born: clock });
       if (ripples.length > MAX_RIPPLES) ripples.shift();
@@ -101,8 +101,9 @@ const experiment: Experiment = {
 
       let px = pointer.x;
       let py = pointer.y;
-      if (t - pointer.lastMove > IDLE_S) {
-        // Autopilot: wander a Lissajous path so the piece is alive without input.
+      if (opts.preview) {
+        // Gallery thumbnails get no input, so a wandering cursor shows them off.
+        // The full view stays still until the user moves.
         px = w / 2 + Math.sin(t * 0.7) * w * 0.35;
         py = h / 2 + Math.sin(t * 1.1 + 1) * h * 0.3;
       }
