@@ -1,4 +1,4 @@
-import { createSurface } from "../../lib/canvas";
+import { createSurface, type Surface } from "../../lib/canvas";
 import { startLoop } from "../../lib/loop";
 import type { Experiment } from "../../types";
 import { PathField } from "./path-field";
@@ -20,12 +20,14 @@ const DRAG_THRESHOLD = 6;
 const FEED = 0.35;
 /** Extra speed right on the drawn path (1 = twice as fast). */
 const CURRENT_BOOST = 1;
+/** Guide line opacity while drawing; it fades out as the flow settles onto it. */
+const GUIDE_ALPHA = 0.75;
 
 const experiment: Experiment = {
   meta: {
     title: "Flow field",
     description:
-      "Particles drift along an invisible current, leaving glowing trails. Draw a path and the whole flow reshapes to follow it; tap to start fresh.",
+      "Particles drift along an invisible current, leaving glowing trails. Draw a path to set a new destination and the flow gradually reshapes to follow it; tap to start fresh.",
     tags: ["canvas", "generative", "particles", "pointer"],
     created: "2026-12-04",
   },
@@ -38,7 +40,9 @@ const experiment: Experiment = {
     const field = new PathField(28);
 
     const spawn = (p: Particle, w: number, h: number) => {
-      const onPath = Math.random() < FEED ? field.randomPoint() : null;
+      // Feed the new path gradually, in step with the flow shifting onto it.
+      const onPath =
+        Math.random() < FEED * field.progress ? field.randomPoint() : null;
       [p.x, p.y] = onPath ?? [Math.random() * w, Math.random() * h];
       p.age = 0;
       p.life = 2 + Math.random() * 4;
@@ -60,6 +64,9 @@ const experiment: Experiment = {
       if (ready && opts.reducedMotion) drawStill();
     });
     const { ctx } = surface;
+    // The guide line goes on its own canvas, cleared every frame, so it doesn't
+    // smear into the particle trails.
+    const overlay = opts.preview ? null : createSurface(el);
 
     // Cheap layered sines instead of a noise library; smooth enough for a flow field.
     const angleAt = (x: number, y: number, t: number) =>
@@ -110,6 +117,55 @@ const experiment: Experiment = {
           spawn(p, w, h);
         }
       }
+      if (overlay) drawGuide(overlay, w, h);
+    };
+
+    const drawGuide = (layer: Surface, w: number, h: number) => {
+      const g = layer.ctx;
+      g.clearRect(0, 0, w, h);
+      const drafting = field.draftPoints.length >= 4;
+      const pts = drafting ? field.draftPoints : field.pathPoints;
+      const alpha = drafting ? GUIDE_ALPHA : GUIDE_ALPHA * (1 - field.progress);
+      if (pts.length < 4 || alpha < 0.01) return;
+
+      const color = `hsl(${hue} 85% 72% / ${alpha})`;
+      g.save();
+      g.strokeStyle = color;
+      g.fillStyle = color;
+      g.lineWidth = 2;
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      g.shadowColor = color;
+      g.shadowBlur = 10;
+      g.beginPath();
+      g.moveTo(pts[0], pts[1]);
+      for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+      g.stroke();
+
+      // Arrowhead showing which way the new flow will run. Aim from a few points
+      // back so a jittery final pointer move doesn't skew it.
+      const n = pts.length;
+      const back = Math.max(0, n - 8);
+      const ex = pts[n - 2];
+      const ey = pts[n - 1];
+      const ang = Math.atan2(ey - pts[back + 1], ex - pts[back]);
+      const size = 12;
+      g.beginPath();
+      g.moveTo(
+        ex + Math.cos(ang) * size * 0.6,
+        ey + Math.sin(ang) * size * 0.6,
+      );
+      g.lineTo(
+        ex + Math.cos(ang + 2.5) * size,
+        ey + Math.sin(ang + 2.5) * size,
+      );
+      g.lineTo(
+        ex + Math.cos(ang - 2.5) * size,
+        ey + Math.sin(ang - 2.5) * size,
+      );
+      g.closePath();
+      g.fill();
+      g.restore();
     };
 
     const reshape = () => {
@@ -131,7 +187,7 @@ const experiment: Experiment = {
       if (!drag) return;
       const { x, y } = local(e);
       if (!drag.drawing) {
-        // Only replace the current drawing once this is clearly a drag, not a tap.
+        // Only start a new drawing once this is clearly a drag, not a tap.
         if (Math.hypot(x - drag.x, y - drag.y) < DRAG_THRESHOLD) return;
         drag.drawing = true;
         field.begin(drag.x, drag.y);
@@ -139,7 +195,7 @@ const experiment: Experiment = {
       field.extend(x, y);
       drag.x = x;
       drag.y = y;
-      // Seed a few particles under the cursor so the path shows up as it's drawn.
+      // Sprinkle a little colour under the cursor; it drifts off with the current flow.
       for (let i = 0; i < 4; i++) {
         const p = particles[Math.floor(Math.random() * particles.length)];
         if (!p) break;
@@ -149,10 +205,14 @@ const experiment: Experiment = {
       }
     };
     const onUp = () => {
-      if (drag && !drag.drawing) reshape();
+      if (drag?.drawing) field.commit();
+      else if (drag) reshape();
       drag = null;
     };
-    const onCancel = () => (drag = null);
+    const onCancel = () => {
+      field.cancel();
+      drag = null;
+    };
     const listeners = [
       ["pointerdown", onDown],
       ["pointermove", onMove],
@@ -178,6 +238,7 @@ const experiment: Experiment = {
       stop();
       for (const [type, fn] of listeners) el.removeEventListener(type, fn);
       el.style.touchAction = "";
+      overlay?.destroy();
       surface.destroy();
     };
   },

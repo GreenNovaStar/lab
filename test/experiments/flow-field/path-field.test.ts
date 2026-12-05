@@ -10,9 +10,14 @@ function field() {
   return f;
 }
 
-function draw(f: PathField, points: [number, number][]) {
+function drawDraft(f: PathField, points: [number, number][]) {
   f.begin(...points[0]);
   for (const p of points.slice(1)) f.extend(...p);
+}
+
+function draw(f: PathField, points: [number, number][]) {
+  drawDraft(f, points);
+  f.commit();
 }
 
 const line = (x0: number, y0: number, x1: number, y1: number, n = 40) =>
@@ -123,5 +128,50 @@ describe("PathField", () => {
       expect(x).toBeGreaterThanOrEqual(92);
       expect(x).toBeLessThanOrEqual(308);
     }
+  });
+
+  it("leaves the flow alone while a path is still being drawn", () => {
+    const f = field();
+    drawDraft(f, line(200, 20, 200, 280));
+    settle(f);
+    expect(f.sample(200, 150)).toEqual({ x: 0, y: 0, glow: 0 });
+    expect(f.draftPoints.length).toBeGreaterThan(4);
+    expect(f.hasPath).toBe(false);
+  });
+
+  it("keeps the old destination while a new one is drafted, until commit", () => {
+    const f = field();
+    draw(f, line(200, 20, 200, 280));
+    settle(f);
+    drawDraft(f, line(20, 150, 380, 150));
+    settle(f);
+    expect(f.sample(200, 150).y).toBeGreaterThan(0.95);
+    f.commit();
+    expect(f.draftPoints).toHaveLength(0);
+    settle(f);
+    expect(f.sample(200, 150).x).toBeGreaterThan(0.95);
+  });
+
+  it("discards a cancelled draft", () => {
+    const f = field();
+    draw(f, line(200, 20, 200, 280));
+    settle(f);
+    drawDraft(f, line(20, 150, 380, 150));
+    f.cancel();
+    f.commit();
+    settle(f);
+    expect(f.sample(200, 150).y).toBeGreaterThan(0.95);
+  });
+
+  it("reports transition progress from 0 at commit toward 1", () => {
+    const f = field();
+    draw(f, line(200, 20, 200, 280));
+    expect(f.progress).toBe(0);
+    f.update(1);
+    const mid = f.progress;
+    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBeLessThan(1);
+    settle(f);
+    expect(f.progress).toBeGreaterThan(0.999);
   });
 });

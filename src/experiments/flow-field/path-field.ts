@@ -6,8 +6,8 @@ const PULL = 0.6;
 const PULL_RANGE = 160;
 /** Distance (px) over which the glow near the path falls off. */
 const GLOW_RANGE = 45;
-/** Seconds for the field to ease most of the way to a newly drawn shape. */
-const EASE_S = 0.8;
+/** Time constant (s) for easing toward a new path; ~95% of the way after 3× this. */
+const EASE_S = 1.6;
 /** Minimum pointer travel (px) between recorded path points. */
 const MIN_STEP = 6;
 
@@ -22,14 +22,18 @@ export interface FieldSample {
 /**
  * A flow field defined by a drawn path. Every point flows along the nearest
  * part of the path, with a pull toward it, so the whole field takes the shape
- * of what was drawn: a line becomes a stream, a spiral becomes a vortex. The
- * field eases toward each new drawing rather than snapping.
+ * of what was drawn: a line becomes a stream, a spiral becomes a vortex.
+ *
+ * Drawing happens in two stages: a draft is built while dragging and has no
+ * effect, then `commit()` makes it the destination and the field eases toward it.
  */
 export class PathField {
   private readonly cell: number;
   private cols = 0;
   private rows = 0;
   private points: number[] = [];
+  private draft: number[] = [];
+  private eased = 1;
   private dirty = false;
   // Target field (from the current path) and the eased field particles actually follow.
   private tx = new Float32Array(0);
@@ -47,6 +51,21 @@ export class PathField {
     return this.points.length >= 4;
   }
 
+  /** The committed destination path as flat [x0, y0, x1, y1, ...]. */
+  get pathPoints(): readonly number[] {
+    return this.points;
+  }
+
+  /** The path being drawn but not yet committed, flat [x0, y0, ...]. */
+  get draftPoints(): readonly number[] {
+    return this.draft;
+  }
+
+  /** 0 right after a commit or clear, approaching 1 as the field settles. */
+  get progress(): number {
+    return this.eased;
+  }
+
   resize(width: number, height: number): void {
     this.cols = Math.max(2, Math.ceil(width / this.cell) + 1);
     this.rows = Math.max(2, Math.ceil(height / this.cell) + 1);
@@ -57,26 +76,44 @@ export class PathField {
     this.dirty = true;
   }
 
-  /** Start a new path, replacing the previous one. */
+  /** Start drafting a new path. The live field is unaffected until `commit()`. */
   begin(x: number, y: number): void {
-    this.points = [x, y];
-    this.dirty = true;
+    this.draft = [x, y];
   }
 
   extend(x: number, y: number): void {
-    const n = this.points.length;
+    const n = this.draft.length;
     if (n === 0) return this.begin(x, y);
-    const lx = this.points[n - 2];
-    const ly = this.points[n - 1];
+    const lx = this.draft[n - 2];
+    const ly = this.draft[n - 1];
     if (Math.hypot(x - lx, y - ly) < MIN_STEP) return;
-    this.points.push(x, y);
-    this.dirty = true;
+    this.draft.push(x, y);
   }
 
-  /** Forget the path; the field eases back to nothing. */
+  /** Make the draft the new destination; the field starts easing toward it. */
+  commit(): void {
+    const draft = this.draft;
+    this.draft = [];
+    if (draft.length < 4) return;
+    this.points = draft;
+    this.retarget();
+  }
+
+  /** Throw away the draft, keeping the current destination. */
+  cancel(): void {
+    this.draft = [];
+  }
+
+  /** Forget everything; the field eases back to nothing. */
   clear(): void {
+    this.draft = [];
     this.points = [];
+    this.retarget();
+  }
+
+  private retarget(): void {
     this.dirty = true;
+    this.eased = 0;
   }
 
   /** Recompute the target if the path changed, and ease the live field toward it. */
@@ -84,6 +121,7 @@ export class PathField {
     if (this.dirty) this.rebuild();
     const k = 1 - Math.exp(-dt / EASE_S);
     if (k <= 0) return;
+    this.eased += (1 - this.eased) * k;
     const { tx, ty, tg, vx, vy, vg } = this;
     for (let i = 0; i < vx.length; i++) {
       vx[i] += (tx[i] - vx[i]) * k;
