@@ -8,7 +8,6 @@
   justify-content: center;
   gap: calc(var(--u) * 0.5);
   background: radial-gradient(ellipse at center, #17181c 0%, #0c0d10 70%);
-  cursor: pointer;
 }
 
 .coc-digit {
@@ -40,10 +39,6 @@
   transform-origin: 50% calc(100% - var(--hand-w) / 2);
   transition: transform var(--coc-sweep, 2.4s) cubic-bezier(0.65, 0, 0.35, 1)
     var(--delay, 0ms);
-}
-
-.coc--static {
-  cursor: default;
 }
 
 .coc--static .coc-hand {
