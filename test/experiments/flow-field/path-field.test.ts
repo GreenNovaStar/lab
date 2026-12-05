@@ -35,7 +35,6 @@ describe("PathField", () => {
     settle(f);
     expect(f.sample(200, 150)).toEqual({ x: 0, y: 0, glow: 0 });
     expect(f.hasPath).toBe(false);
-    expect(f.randomPoint()).toBeNull();
   });
 
   it("turns the whole field to follow a vertical line drawn downward", () => {
@@ -116,17 +115,6 @@ describe("PathField", () => {
         expect(Number.isFinite(s.x) && Number.isFinite(s.y)).toBe(true);
         expect(Math.hypot(s.x, s.y)).toBeLessThanOrEqual(1.0001);
       }
-    }
-  });
-
-  it("spawns points along the drawn path", () => {
-    const f = field();
-    draw(f, line(100, 150, 300, 150));
-    for (let i = 0; i < 50; i++) {
-      const [x, y] = f.randomPoint()!;
-      expect(Math.abs(y - 150)).toBeLessThanOrEqual(8);
-      expect(x).toBeGreaterThanOrEqual(92);
-      expect(x).toBeLessThanOrEqual(308);
     }
   });
 

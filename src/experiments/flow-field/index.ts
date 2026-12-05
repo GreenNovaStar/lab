@@ -16,8 +16,6 @@ const STILL_STEPS = 240;
 const DRAWN_WEIGHT = 0.92;
 /** Pointer travel (px) that turns a tap into a drag. */
 const DRAG_THRESHOLD = 6;
-/** Share of respawning particles placed on the drawn path, so its shape fills in. */
-const FEED = 0.35;
 /** Extra speed right on the drawn path (1 = twice as fast). */
 const CURRENT_BOOST = 1;
 /** Guide line opacity while drawing; it fades out as the flow settles onto it. */
@@ -40,10 +38,8 @@ const experiment: Experiment = {
     const field = new PathField(28);
 
     const spawn = (p: Particle, w: number, h: number) => {
-      // Feed the new path gradually, in step with the flow shifting onto it.
-      const onPath =
-        Math.random() < FEED * field.progress ? field.randomPoint() : null;
-      [p.x, p.y] = onPath ?? [Math.random() * w, Math.random() * h];
+      p.x = Math.random() * w;
+      p.y = Math.random() * h;
       p.age = 0;
       p.life = 2 + Math.random() * 4;
     };
@@ -195,14 +191,6 @@ const experiment: Experiment = {
       field.extend(x, y);
       drag.x = x;
       drag.y = y;
-      // Sprinkle a little colour under the cursor; it drifts off with the current flow.
-      for (let i = 0; i < 4; i++) {
-        const p = particles[Math.floor(Math.random() * particles.length)];
-        if (!p) break;
-        p.x = x + (Math.random() - 0.5) * 20;
-        p.y = y + (Math.random() - 0.5) * 20;
-        p.age = 0;
-      }
     };
     const onUp = () => {
       if (drag?.drawing) field.commit();

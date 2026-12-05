@@ -145,19 +145,6 @@ export class PathField {
     return { x: lerp(this.vx), y: lerp(this.vy), glow: lerp(this.vg) };
   }
 
-  /** A random point on the path (with a little jitter), or null if there's no path. */
-  randomPoint(random: () => number = Math.random): [number, number] | null {
-    const segments = this.points.length / 2 - 1;
-    if (segments < 1) return null;
-    const s = Math.floor(random() * segments) * 2;
-    const t = random();
-    const p = this.points;
-    return [
-      p[s] + (p[s + 2] - p[s]) * t + (random() - 0.5) * 16,
-      p[s + 1] + (p[s + 3] - p[s + 1]) * t + (random() - 0.5) * 16,
-    ];
-  }
-
   private rebuild(): void {
     this.dirty = false;
     const { cell, cols, rows, points, tx, ty, tg } = this;
