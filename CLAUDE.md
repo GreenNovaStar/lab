@@ -17,7 +17,7 @@ Gallery of small interactive web experiments. Vite + vanilla TypeScript (strict)
 - `src/gallery.ts`: card grid. Previews mount only while visible (IntersectionObserver). Tag filter chips.
 - `src/viewer.ts`: fullscreen stage, back link, Esc to go back.
 - `src/mount.ts`: `safeMount` isolates a failing experiment.
-- `src/lib/`: `canvas.ts` (`createSurface`), `loop.ts` (`startLoop` with preview throttle, reduced-motion still frame, and `redraw()`), `dom.ts` (`h` element helper), `env.ts`.
+- `src/lib/`: `canvas.ts` (`createSurface`, `pixelRatio` for offscreen layers), `loop.ts` (`startLoop` with preview throttle, reduced-motion still frame, and `redraw()`), `dom.ts` (`h` element helper), `env.ts`.
 
 ## Conventions
 

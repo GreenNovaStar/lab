@@ -2,11 +2,12 @@
 
 A growing collection of small interactive web experiments, shown as a gallery with live previews. Click any card to open it fullscreen.
 
-| Experiment      | What it is                                                                             |
-| --------------- | -------------------------------------------------------------------------------------- |
-| Clock of clocks | 96 analog clocks whose hands sweep together to spell the time. Click for an interlude. |
-| Dot field       | Springy dots that shy away from the cursor. Click for a shockwave.                     |
-| Flow field      | Particles drifting along a shifting current. Click to reshape it.                      |
+| Experiment      | What it is                                                                                                                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Clock of clocks | 96 analog clocks whose hands sweep together to spell the time. Click for an interlude.                                                             |
+| Dot field       | A rainbow grid of springy dots that shy away from the cursor. Click to send a ripple outward.                                                      |
+| Flow field      | Particles drifting along a current. Draw a path and the flow gradually reshapes to follow it; tap to start fresh.                                  |
+| Night sky       | A slowly turning night sky: twinkling stars, the Milky Way, planets, a crescent moon, shooting stars, satellites and comets. Click to make a wish. |
 
 Built with Vite + vanilla TypeScript. No runtime dependencies.
 

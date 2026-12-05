@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { experiments } from "../../src/registry";
 
-// jsdom has no canvas implementation; a context whose methods are all no-ops is enough here.
-const fakeContext = new Proxy(
+// jsdom has no canvas implementation. Every method of this fake returns the fake
+// itself, so chained calls like createLinearGradient(...).addColorStop(...) work.
+const fakeContext: object = new Proxy(
   {},
   {
-    get: (_, key) => (key === "canvas" ? undefined : () => {}),
+    get: (_, key) => (key === "canvas" ? undefined : () => fakeContext),
     set: () => true,
   },
 );

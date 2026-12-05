@@ -7,6 +7,11 @@ export interface Surface {
   destroy(): void;
 }
 
+/** Backing-store scale for canvases: device pixel ratio, capped so 3×+ screens stay affordable. */
+export function pixelRatio(): number {
+  return Math.min(window.devicePixelRatio || 1, 2);
+}
+
 /** A canvas that fills `host` and stays sharp and sized as the host resizes. */
 export function createSurface(
   host: HTMLElement,
@@ -23,7 +28,7 @@ export function createSurface(
   if (!ctx) throw new Error("2D canvas is not supported");
 
   const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = pixelRatio();
     surface.width = host.clientWidth;
     surface.height = host.clientHeight;
     canvas.width = Math.max(1, Math.round(surface.width * dpr));
