@@ -16,17 +16,23 @@ import {
   edgeFade,
   fromSky,
   cometAlpha,
+  cometTails,
+  tailStrands,
   makeComet,
   makeCrossing,
+  intensifyShower,
   makeMeteor,
   meteorAt,
+  showerMeteor,
+  showerRate,
+  startShower,
   skyRadius,
-  tailAngle,
   toSky,
   type Comet,
   type Drifter,
   type Meteor,
   type Rgb,
+  type Shower,
   type SkyPoint,
   type Star,
 } from "./sky";
@@ -52,7 +58,7 @@ const experiment: Experiment = {
   meta: {
     title: "Night sky",
     description:
-      "A slowly turning night sky with twinkling stars, planets, a crescent moon, shooting stars, satellites and the odd comet. Click to make a wish.",
+      "A slowly turning night sky with twinkling stars, planets, a crescent moon, shooting stars, satellites and the odd comet. Click to start a meteor shower.",
     tags: ["canvas", "generative", "ambient"],
     created: "2026-12-04",
   },
@@ -120,8 +126,24 @@ const experiment: Experiment = {
     let nextComet = preview ? 1.5 : 3;
     let firstComet = true;
     let nextSatellite = range(random, [8, 20]);
+    let shower: Shower | null = null;
+    // Fractional meteors owed by the shower; spawned once they add up to whole ones.
+    let showerDebt = 0;
 
-    const spawnEvents = (t: number, w: number, h: number) => {
+    const spawnEvents = (t: number, dt: number, w: number, h: number) => {
+      if (shower) {
+        showerDebt += showerRate(shower, t) * dt;
+        while (showerDebt >= 1) {
+          meteors.push(showerMeteor(random, shower, w, h, t));
+          showerDebt -= 1;
+        }
+        if (t > shower.end) {
+          shower = null;
+          showerDebt = 0;
+        }
+      }
+      // Hold back stray meteors during a shower so every streak shares its direction.
+      if (shower) nextMeteor = Math.max(nextMeteor, t + 1);
       if (t >= nextMeteor) {
         meteors.push(makeMeteor(random, w, h, t));
         nextMeteor = t + range(random, meteorGap);
@@ -154,30 +176,39 @@ const experiment: Experiment = {
     const drawTail = (
       x: number,
       y: number,
-      angle: number,
+      fromAngle: number,
+      toAngle: number,
       length: number,
       spread: number,
       rgb: Rgb,
       alpha: number,
+      count: number,
+      width: number,
     ) => {
-      const ex = x + Math.cos(angle) * length;
-      const ey = y + Math.sin(angle) * length;
-      const px = -Math.sin(angle);
-      const py = Math.cos(angle);
-      const g = ctx.createLinearGradient(x, y, ex, ey);
-      g.addColorStop(0, css(rgb, alpha));
-      g.addColorStop(1, css(rgb, 0));
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(x + px * 1.5, y + py * 1.5);
-      ctx.lineTo(ex + px * spread, ey + py * spread);
-      ctx.lineTo(ex - px * spread, ey - py * spread);
-      ctx.lineTo(x - px * 1.5, y - py * 1.5);
-      ctx.closePath();
-      ctx.fill();
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      for (const s of tailStrands(
+        x,
+        y,
+        fromAngle,
+        toAngle,
+        length,
+        spread,
+        count,
+        alpha,
+      )) {
+        const g = ctx.createLinearGradient(x, y, s.ex, s.ey);
+        g.addColorStop(0, css(rgb, s.alpha));
+        g.addColorStop(1, css(rgb, 0));
+        ctx.strokeStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(s.cx, s.cy, s.ex, s.ey);
+        ctx.stroke();
+      }
     };
 
-    loop = startLoop((t) => {
+    loop = startLoop((t, dt) => {
       now = t;
       const { width: w, height: h } = surface;
       if (!w || !h || !milky || !horizon || !moon || !sky) return;
@@ -261,7 +292,7 @@ const experiment: Experiment = {
         ctx.restore();
       }
 
-      spawnEvents(t, w, h);
+      spawnEvents(t, dt, w, h);
       ctx.globalCompositeOperation = "lighter";
 
       if (satellite) {
@@ -283,27 +314,42 @@ const experiment: Experiment = {
           nextComet = t + range(random, cometGap);
         } else {
           ctx.globalAlpha = cometAlpha(comet, c.p, t);
-          // The sun sits well below the horizon, so tails stream upward and away from it.
-          const away = tailAngle(c.x, c.y, w * 0.5, h * 1.6);
+          // The sun sits well below the horizon; the dust tail bends away from it.
+          const tails = cometTails(
+            comet.vx,
+            comet.vy,
+            c.x,
+            c.y,
+            w * 0.5,
+            h * 1.6,
+          );
+          // Dust tail: wide, warm, curving from straight-behind toward away-from-sun.
           drawTail(
             c.x,
             c.y,
-            away + 0.14,
+            tails.ion,
+            tails.dust,
             comet.tail,
-            comet.tail * 0.22,
+            comet.tail * 0.26,
             [255, 238, 205],
-            0.32,
+            0.75,
+            26,
+            3.5,
           );
+          // Ion tail: narrow, blue, straight behind.
           drawTail(
             c.x,
             c.y,
-            away,
+            tails.ion,
+            tails.ion,
             comet.tail * 1.3,
-            comet.tail * 0.05,
+            comet.tail * 0.04,
             [165, 205, 255],
-            0.45,
+            0.6,
+            7,
+            1.6,
           );
-          ctx.drawImage(cometGlow, c.x - 18, c.y - 18, 36, 36);
+          ctx.drawImage(cometGlow, c.x - 24, c.y - 24, 48, 48);
           ctx.fillStyle = "rgb(245 250 255)";
           ctx.beginPath();
           ctx.arc(c.x, c.y, 1.4, 0, Math.PI * 2);
@@ -335,10 +381,10 @@ const experiment: Experiment = {
       ctx.drawImage(horizon.canvas, 0, 0, w, h);
     }, opts);
 
-    const onDown = (e: PointerEvent) => {
-      const rect = el.getBoundingClientRect();
-      const at = [e.clientX - rect.left, e.clientY - rect.top] as const;
-      meteors.push(makeMeteor(random, surface.width, surface.height, now, at));
+    const onDown = () => {
+      shower = shower
+        ? intensifyShower(shower, now)
+        : startShower(random, surface.width, surface.height, now);
     };
     if (!preview && !opts.reducedMotion)
       el.addEventListener("pointerdown", onDown);

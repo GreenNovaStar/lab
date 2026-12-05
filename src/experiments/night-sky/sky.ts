@@ -115,9 +115,9 @@ export function makeMeteor(
   w: number,
   h: number,
   born: number,
-  at?: readonly [number, number],
 ): Meteor {
-  const [x, y] = at ?? [w * (0.1 + random() * 0.8), h * random() * 0.45];
+  const x = w * (0.1 + random() * 0.8);
+  const y = h * random() * 0.45;
   // Always falling: 20–66° below horizontal, to the left or right.
   const tilt = 0.35 + random() * 0.8;
   const angle = random() < 0.5 ? tilt : Math.PI - tilt;
@@ -130,6 +130,82 @@ export function makeMeteor(
     length: 90 + random() * 150,
     born,
     life: 0.45 + random() * 0.6,
+  };
+}
+
+export interface Shower {
+  /** Point far off-screen that every meteor in the shower flies away from. */
+  rx: number;
+  ry: number;
+  start: number;
+  end: number;
+  /** Peak meteors per second. */
+  rate: number;
+}
+
+const SHOWER_S = 6;
+const SHOWER_RATE = 6;
+const SHOWER_MAX_RATE = 16;
+
+/**
+ * A meteor shower. Like a real one, every meteor streams away from a single
+ * radiant; placing it far off-screen makes them all fly in nearly the same
+ * direction, in a random falling direction per shower.
+ */
+export function startShower(
+  random: Random,
+  w: number,
+  h: number,
+  t: number,
+): Shower {
+  const tilt = 0.35 + random() * 0.8;
+  const angle = random() < 0.5 ? tilt : Math.PI - tilt;
+  const far = 3 * Math.max(w, h);
+  return {
+    rx: w / 2 - Math.cos(angle) * far,
+    ry: h * 0.3 - Math.sin(angle) * far,
+    start: t,
+    end: t + SHOWER_S,
+    rate: SHOWER_RATE,
+  };
+}
+
+/** Clicking during a shower keeps its direction but makes it last longer and fall thicker. */
+export function intensifyShower(s: Shower, t: number): Shower {
+  return {
+    ...s,
+    end: Math.max(s.end, t + SHOWER_S),
+    rate: Math.min(SHOWER_MAX_RATE, s.rate + 2),
+  };
+}
+
+/** Meteors per second at time `t`: builds up, holds, then tapers off. */
+export function showerRate(s: Shower, t: number): number {
+  if (t < s.start || t > s.end) return 0;
+  const len = s.end - s.start;
+  // Ramp over the first and last second or so, however long it's been extended.
+  return s.rate * edgeFade((t - s.start) / len, Math.min(0.3, 1.2 / len));
+}
+
+export function showerMeteor(
+  random: Random,
+  s: Shower,
+  w: number,
+  h: number,
+  born: number,
+): Meteor {
+  const x = w * random();
+  const y = h * random() * 0.6;
+  const d = Math.hypot(x - s.rx, y - s.ry);
+  return {
+    x,
+    y,
+    dx: (x - s.rx) / d,
+    dy: (y - s.ry) / d,
+    speed: 800 + random() * 500,
+    length: 80 + random() * 140,
+    born,
+    life: 0.35 + random() * 0.45,
   };
 }
 
@@ -248,7 +324,82 @@ export function cometAlpha(c: Comet, p: number, t: number): number {
   );
 }
 
-/** Comet tails point away from the sun. */
-export function tailAngle(x: number, y: number, sunX: number, sunY: number) {
-  return Math.atan2(y - sunY, x - sunX);
+/** Most the dust tail bends from straight-behind toward pointing away from the sun (radians). */
+const DUST_BEND = 0.22;
+
+/**
+ * Tail directions for a comet. Real tails point away from the sun regardless of
+ * motion, but on screen a tail that doesn't trail behind the head looks wrong.
+ * So the ion tail streams straight behind the direction of travel, and the dust
+ * tail bends a little toward pointing away from the sun, fanning out from it.
+ */
+export function cometTails(
+  vx: number,
+  vy: number,
+  x: number,
+  y: number,
+  sunX: number,
+  sunY: number,
+): { ion: number; dust: number } {
+  const ion = Math.atan2(-vy, -vx);
+  const away = Math.atan2(y - sunY, x - sunX);
+  // Signed shortest turn from `ion` toward `away`, in (-π, π].
+  const turn = Math.atan2(Math.sin(away - ion), Math.cos(away - ion));
+  return { ion, dust: ion + Math.max(-DUST_BEND, Math.min(DUST_BEND, turn)) };
+}
+
+export interface TailStrand {
+  /** Quadratic curve from the head: control point, then end point. */
+  cx: number;
+  cy: number;
+  ex: number;
+  ey: number;
+  /** Opacity at the head end; each strand fades to nothing at its tip. */
+  alpha: number;
+}
+
+/** Fixed pseudo-random 0–1 per strand index, so strands keep their lengths frame to frame. */
+const strandJitter = (i: number) => {
+  const v = Math.sin(i * 78.233 + 12.9898) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/**
+ * A comet tail as a fan of faint curved streaks rather than one hard-edged
+ * shape. Strands leave the head heading along `fromAngle` and curve to end
+ * along `toAngle`, spread across `spread` px at the tip. The centre strands are
+ * longest and strongest, so the tail feathers out at its edges.
+ */
+export function tailStrands(
+  x: number,
+  y: number,
+  fromAngle: number,
+  toAngle: number,
+  length: number,
+  spread: number,
+  count: number,
+  alpha: number,
+): TailStrand[] {
+  const px = -Math.sin(toAngle);
+  const py = Math.cos(toAngle);
+  const strands: TailStrand[] = [];
+  let total = 0;
+  for (let i = 0; i < count; i++) {
+    const f = count === 1 ? 0 : (i / (count - 1)) * 2 - 1;
+    const weight = Math.exp(-f * f * 2.5);
+    total += weight;
+    const len = length * (1 - 0.35 * f * f) * (0.85 + 0.15 * strandJitter(i));
+    const ex = x + Math.cos(toAngle) * len + px * f * spread;
+    const ey = y + Math.sin(toAngle) * len + py * f * spread;
+    strands.push({
+      cx: x + Math.cos(fromAngle) * len * 0.5 + px * f * spread * 0.25,
+      cy: y + Math.sin(fromAngle) * len * 0.5 + py * f * spread * 0.25,
+      ex,
+      ey,
+      alpha: weight,
+    });
+  }
+  // Normalise so overlapping strands (drawn additively) peak near `alpha` at the head.
+  for (const s of strands) s.alpha = (s.alpha / total) * alpha * 2.5;
+  return strands;
 }

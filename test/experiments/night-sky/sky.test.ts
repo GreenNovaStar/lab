@@ -2,15 +2,20 @@ import { describe, expect, it } from "vitest";
 import {
   COMET_FADE_IN,
   cometAlpha,
+  cometTails,
   createStars,
   driftAt,
   edgeFade,
   fromSky,
+  intensifyShower,
   makeComet,
   makeMeteor,
   meteorAt,
+  showerMeteor,
+  showerRate,
   skyRadius,
-  tailAngle,
+  startShower,
+  tailStrands,
   toSky,
 } from "../../../src/experiments/night-sky/sky";
 
@@ -117,11 +122,6 @@ describe("meteors", () => {
     }
   });
 
-  it("start at the click point when given one", () => {
-    const m = makeMeteor(seeded(3), 1200, 700, 5, [100, 200]);
-    expect([m.x, m.y]).toEqual([100, 200]);
-  });
-
   it("flash in and out over their short life", () => {
     const m = makeMeteor(seeded(4), 1200, 700, 10);
     expect(meteorAt(m, 9.9)).toBeNull();
@@ -158,10 +158,33 @@ describe("comets", () => {
     }
   });
 
-  it("point their tails away from a sun below the horizon", () => {
-    const a = tailAngle(400, 200, 600, 1100);
-    // Sun is below, so the tail points up (negative y on screen).
-    expect(Math.sin(a)).toBeLessThan(0);
+  it("trail their tails behind the direction they're moving", () => {
+    for (const [vx, vy] of [
+      [20, 0],
+      [-20, 0],
+      [18, 4],
+      [-15, -5],
+    ]) {
+      const { ion } = cometTails(vx, vy, 400, 200, 600, 1100);
+      // Pointing opposite the velocity.
+      expect(Math.cos(ion) * vx + Math.sin(ion) * vy).toBeLessThan(0);
+      expect(Math.atan2(Math.sin(ion), Math.cos(ion))).toBeCloseTo(
+        Math.atan2(-vy, -vx),
+      );
+    }
+  });
+
+  it("bend the dust tail slightly away from a sun below the horizon", () => {
+    for (const vx of [20, -20]) {
+      const { ion, dust } = cometTails(vx, 0, 400, 200, 600, 1100);
+      // Sun is below, so bending away from it means up (more negative y).
+      expect(Math.sin(dust)).toBeLessThan(Math.sin(ion));
+      const bend = Math.abs(
+        Math.atan2(Math.sin(dust - ion), Math.cos(dust - ion)),
+      );
+      expect(bend).toBeGreaterThan(0.05);
+      expect(bend).toBeLessThanOrEqual(0.22 + 1e-9);
+    }
   });
 
   it("can start partway across and fades in from wherever it appears", () => {
@@ -173,5 +196,73 @@ describe("comets", () => {
     expect(cometAlpha(c, at.p, 100)).toBe(0);
     expect(cometAlpha(c, at.p, 100 + COMET_FADE_IN / 2)).toBeCloseTo(0.5);
     expect(cometAlpha(c, 0.5, 100 + COMET_FADE_IN)).toBe(1);
+  });
+
+  it("draw tails as a soft fan of strands, strongest in the middle", () => {
+    const strands = tailStrands(100, 100, 0, 0, 200, 40, 21, 0.4);
+    expect(strands).toHaveLength(21);
+    const mid = strands[10];
+    const edge = strands[0];
+    expect(mid.alpha).toBeGreaterThan(edge.alpha * 4);
+    expect(strands[0].alpha).toBeCloseTo(strands[20].alpha);
+    // Every strand runs away from the head along the tail direction (+x here)
+    // and stays within the spread sideways.
+    for (const s of strands) {
+      expect(s.ex).toBeGreaterThan(100);
+      expect(Math.abs(s.ey - 100)).toBeLessThanOrEqual(40 + 1e-9);
+    }
+    // Centre strand is longer than the edge strands, so the tail feathers out.
+    expect(mid.ex - 100).toBeGreaterThan(edge.ex - 100);
+  });
+
+  it("curve strands from the starting direction toward the end direction", () => {
+    const [s] = tailStrands(0, 0, 0, Math.PI / 2, 100, 0, 1, 1);
+    // Leaves heading +x (control point), ends heading +y.
+    expect(s.cx).toBeGreaterThan(30);
+    expect(Math.abs(s.cy)).toBeLessThan(1e-9);
+    expect(Math.abs(s.ex)).toBeLessThan(1e-9);
+    expect(s.ey).toBeGreaterThan(80);
+  });
+});
+
+describe("meteor showers", () => {
+  const w = 1600;
+  const h = 900;
+
+  it("send every meteor in nearly the same falling direction", () => {
+    const random = seeded(8);
+    for (let n = 0; n < 10; n++) {
+      const shower = startShower(random, w, h, 0);
+      const angles = Array.from({ length: 60 }, () => {
+        const m = showerMeteor(random, shower, w, h, 1);
+        expect(m.dy).toBeGreaterThan(0.2);
+        expect(m.x).toBeGreaterThanOrEqual(0);
+        expect(m.x).toBeLessThanOrEqual(w);
+        return Math.atan2(m.dy, m.dx);
+      });
+      const spread = Math.max(...angles) - Math.min(...angles);
+      expect(spread).toBeLessThan((25 * Math.PI) / 180);
+    }
+  });
+
+  it("builds up, peaks, and tapers off", () => {
+    const s = startShower(seeded(9), w, h, 10);
+    const len = s.end - s.start;
+    expect(showerRate(s, 9.9)).toBe(0);
+    expect(showerRate(s, 10)).toBe(0);
+    expect(showerRate(s, 10 + len / 2)).toBeCloseTo(s.rate);
+    expect(showerRate(s, 10 + len * 0.05)).toBeLessThan(s.rate);
+    expect(showerRate(s, s.end + 0.1)).toBe(0);
+  });
+
+  it("gets longer and thicker when clicked again, keeping its direction", () => {
+    const s = startShower(seeded(10), w, h, 0);
+    const more = intensifyShower(s, 4);
+    expect([more.rx, more.ry]).toEqual([s.rx, s.ry]);
+    expect(more.end).toBeGreaterThan(s.end);
+    expect(more.rate).toBeGreaterThan(s.rate);
+    let spammed = s;
+    for (let i = 0; i < 50; i++) spammed = intensifyShower(spammed, 1);
+    expect(spammed.rate).toBeLessThanOrEqual(16);
   });
 });
