@@ -1,0 +1,181 @@
+.nx {
+  /* Six 11u tubes plus separators come to about 84u by 30u. */
+  --u: min(100cqw / 90, 100cqh / 36);
+  --nx-glow: #ff8a2a;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 60%, #2a1a10 0%, transparent 55%),
+    radial-gradient(ellipse at center, #141210 0%, #070606 80%);
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-weight: 300;
+  user-select: none;
+  cursor: pointer;
+}
+
+.nx--static {
+  cursor: default;
+}
+
+.nx-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.2);
+  padding: calc(var(--u) * 2) calc(var(--u) * 3) calc(var(--u) * 3.2);
+  border-radius: calc(var(--u) * 1);
+  background: linear-gradient(#1c1612, #0d0a08);
+  box-shadow:
+    inset 0 calc(var(--u) * 0.2) calc(var(--u) * 0.4) #ffffff0a,
+    0 calc(var(--u) * 1.5) calc(var(--u) * 4) #000c;
+}
+
+.nx-tube {
+  position: relative;
+  width: calc(var(--u) * 11);
+  height: calc(var(--u) * 22);
+  border-radius: calc(var(--u) * 5.5) calc(var(--u) * 5.5) calc(var(--u) * 1.2)
+    calc(var(--u) * 1.2);
+  background:
+    radial-gradient(ellipse at 50% 45%, #ff8a2a14, transparent 70%),
+    linear-gradient(90deg, #ffffff06, #ffffff12 30%, #ffffff04 70%, #ffffff0c);
+  box-shadow:
+    inset 0 0 0 calc(var(--u) * 0.12) #ffffff1a,
+    inset 0 calc(var(--u) * -2.5) calc(var(--u) * 1.5) #00000080,
+    0 calc(var(--u) * 0.8) 0 calc(var(--u) * 0.1) #2b211a;
+  overflow: hidden;
+}
+
+/* Black socket at the base. */
+.nx-tube::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--u) * 2);
+  background: linear-gradient(#2a2420, #0c0a09);
+}
+
+/* Hex-ish wire mesh of the anode. */
+.nx-mesh {
+  position: absolute;
+  inset: calc(var(--u) * 1.6) calc(var(--u) * 1) calc(var(--u) * 2.4);
+  border-radius: calc(var(--u) * 4) calc(var(--u) * 4) 0 0;
+  background:
+    repeating-linear-gradient(
+      60deg,
+      #8a7a6c1c 0 calc(var(--u) * 0.06),
+      transparent calc(var(--u) * 0.06) calc(var(--u) * 0.7)
+    ),
+    repeating-linear-gradient(
+      -60deg,
+      #8a7a6c1c 0 calc(var(--u) * 0.06),
+      transparent calc(var(--u) * 0.06) calc(var(--u) * 0.7)
+    ),
+    repeating-linear-gradient(
+      0deg,
+      #8a7a6c12 0 calc(var(--u) * 0.06),
+      transparent calc(var(--u) * 0.06) calc(var(--u) * 0.6)
+    );
+}
+
+.nx-cathode {
+  position: absolute;
+  inset: 0 0 calc(var(--u) * 1.4);
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--u) * 16);
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: calc(var(--u) * 0.09) #6d655e;
+  /* Deeper cathodes sit slightly smaller and dimmer, like wires further back. */
+  transform: scale(calc(1 - var(--depth) * 0.014))
+    translateY(calc(var(--depth) * var(--u) * -0.05));
+  opacity: calc(0.42 - var(--depth) * 0.025);
+  transition:
+    opacity 160ms ease-out,
+    color 160ms ease-out,
+    text-shadow 160ms ease-out,
+    -webkit-text-stroke-color 160ms ease-out;
+}
+
+.nx-cathode.nx-lit {
+  opacity: 1;
+  color: #ffc58a;
+  -webkit-text-stroke-color: var(--nx-glow);
+  text-shadow:
+    0 0 calc(var(--u) * 0.2) #ffd9b0,
+    0 0 calc(var(--u) * 0.7) var(--nx-glow),
+    0 0 calc(var(--u) * 1.6) #ff6a00,
+    0 0 calc(var(--u) * 3.5) #ff4d00aa;
+  z-index: 1;
+}
+
+.nx--static .nx-cathode,
+.nx--cycling .nx-cathode {
+  transition: none;
+}
+
+.nx-flicker .nx-lit {
+  animation: nx-flicker 180ms steps(1, end);
+}
+
+@keyframes nx-flicker {
+  0% {
+    opacity: 0.55;
+  }
+  20% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 0.35;
+  }
+  60% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.7;
+  }
+}
+
+/* Curved glass highlight. */
+.nx-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 12%,
+      #ffffff1c 18%,
+      #ffffff08 26%,
+      transparent 34%
+    ),
+    radial-gradient(
+      ellipse at 35% 6%,
+      #ffffff26,
+      transparent calc(var(--u) * 3)
+    );
+  pointer-events: none;
+  z-index: 2;
+}
+
+.nx-sep {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 4);
+  margin-top: calc(var(--u) * 2);
+}
+
+.nx-sep i {
+  display: block;
+  width: calc(var(--u) * 1.1);
+  height: calc(var(--u) * 1.1);
+  border-radius: 50%;
+  background: #ffb070;
+  box-shadow:
+    0 0 calc(var(--u) * 0.4) var(--nx-glow),
+    0 0 calc(var(--u) * 1.4) #ff5a00;
+}
