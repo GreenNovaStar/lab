@@ -183,18 +183,23 @@ a {
   display: flex;
   align-items: baseline;
   gap: 0.9rem;
-  padding: 1rem 1.25rem;
+  right: 0;
+  padding: 1rem 1.25rem 2.25rem;
   pointer-events: none;
-  opacity: 0.55;
-  transition: opacity 0.2s ease;
-}
-
-.viewer-bar:hover {
-  opacity: 1;
+  /* Experiments can be bright edge to edge; keep the bar legible over them.
+     The text is dimmed rather than the bar, so this backdrop stays at full strength. */
+  background: linear-gradient(rgb(0 0 0 / 0.7), rgb(0 0 0 / 0));
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.9);
 }
 
 .viewer-bar > * {
   pointer-events: auto;
+  opacity: 0.55;
+  transition: opacity 0.2s ease;
+}
+
+.viewer-bar:hover > * {
+  opacity: 1;
 }
 
 .back {
