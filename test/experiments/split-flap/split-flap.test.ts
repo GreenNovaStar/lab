@@ -125,6 +125,39 @@ describe("split-flap board", () => {
     cleanup();
   });
 
+  it("shows a muted speaker until sound is turned on, then sound waves", () => {
+    const close = vi.fn(() => Promise.resolve());
+    // jsdom has no Web Audio; this fake is just enough to construct the clatter.
+    class FakeAudioContext {
+      sampleRate = 8000;
+      currentTime = 0;
+      destination = {};
+      createBuffer = () => ({ getChannelData: () => new Float32Array(240) });
+      resume = () => Promise.resolve();
+      close = close;
+    }
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    const { el, cleanup } = mount();
+    const button = el.querySelector<HTMLButtonElement>(".sf-sound")!;
+    const strokes = () => button.querySelectorAll("svg path").length;
+
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(button.title).toBe("Turn sound on");
+    expect(button.querySelector('path[d^="M16.5 9.5l5 5"]')).not.toBeNull();
+
+    button.click();
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(button.title).toBe("Turn sound off");
+    expect(button.querySelector('path[d^="M16.5 9.5l5 5"]')).toBeNull();
+    expect(strokes()).toBe(3);
+
+    button.click();
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(close).toHaveBeenCalledOnce();
+    expect(strokes()).toBe(2);
+    cleanup();
+  });
+
   it("snaps straight to the time under reduced motion", () => {
     const { el, cleanup } = mount(true);
     expect(read(el, "digit")).toBe(timeCells(new Date(), hour12).digits);

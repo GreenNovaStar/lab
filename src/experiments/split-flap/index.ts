@@ -148,6 +148,21 @@ class Clatter {
   }
 }
 
+const SPEAKER = `<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/>`;
+const SOUND_ICONS = {
+  on: `${SPEAKER}<path d="M16 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18.5 7a7 7 0 0 1 0 10"/>`,
+  off: `${SPEAKER}<path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>`,
+};
+
+/** Speaker with waves when on, struck through when muted. */
+function showSoundState(button: HTMLButtonElement, on: boolean): void {
+  button.setAttribute("aria-pressed", String(on));
+  button.title = on ? "Turn sound off" : "Turn sound on";
+  button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${
+    on ? SOUND_ICONS.on : SOUND_ICONS.off
+  }</svg>`;
+}
+
 const experiment: Experiment = {
   meta: {
     title: "Split-flap",
@@ -319,7 +334,7 @@ const experiment: Experiment = {
         clatter = new Clatter();
         clatter.resume();
       }
-      soundButton?.setAttribute("aria-pressed", String(!!clatter));
+      if (soundButton) showSoundState(soundButton, !!clatter);
       soundButton?.blur();
     };
 
@@ -330,10 +345,8 @@ const experiment: Experiment = {
         soundButton = document.createElement("button");
         soundButton.className = "sf-sound";
         soundButton.type = "button";
-        soundButton.textContent = "♪";
-        soundButton.title = "Flap sound";
         soundButton.setAttribute("aria-label", "Flap sound");
-        soundButton.setAttribute("aria-pressed", "false");
+        showSoundState(soundButton, false);
         soundButton.addEventListener("click", onSound);
         root.append(soundButton);
       }
