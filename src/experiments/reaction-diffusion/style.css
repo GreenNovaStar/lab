@@ -1,0 +1,37 @@
+.rd-chips {
+  position: absolute;
+  left: 50%;
+  bottom: max(1rem, 3cqh);
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  max-width: calc(100% - 2rem);
+  padding: 0.35rem;
+  border-radius: 999px;
+  background: rgb(6 10 24 / 0.55);
+  backdrop-filter: blur(6px);
+  user-select: none;
+}
+
+.rd-chip {
+  font: inherit;
+  font-size: 0.8rem;
+  color: rgb(255 244 222 / 0.75);
+  background: transparent;
+  border: 1px solid rgb(255 244 222 / 0.2);
+  border-radius: 999px;
+  padding: 0.25rem 0.8rem;
+  cursor: pointer;
+}
+
+.rd-chip:hover {
+  color: #fff4de;
+}
+
+.rd-chip[aria-pressed="true"] {
+  color: #060a18;
+  background: #fcc478;
+  border-color: #fcc478;
+}
