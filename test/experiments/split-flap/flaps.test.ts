@@ -103,6 +103,21 @@ describe("flap", () => {
     expect(flap.progress).toBeCloseTo(0.5);
   });
 
+  it("keeps moving when spun again mid-flip instead of freezing for the delay", () => {
+    const flap = createFlap(DIGITS, 0.1);
+    setTarget(flap, "5");
+    spin(flap, 2);
+    advance(flap, 0.05);
+    // Repeated clicks re-spin with a stagger delay every time.
+    for (let i = 0; i < 10; i++) {
+      spin(flap, 2, 0.5);
+      const before = flap.progress + flap.index;
+      advance(flap, 0.02);
+      expect(flap.progress + flap.index).not.toBe(before);
+    }
+    expect(flap.delay).toBe(0);
+  });
+
   it("snaps straight to the target", () => {
     const flap = createFlap(DIGITS, 0.1);
     setTarget(flap, "7");

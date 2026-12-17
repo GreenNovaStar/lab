@@ -46,6 +46,8 @@ export function setTarget(flap: Flap, ch: string): void {
 /** Spin for roughly `seconds` (after `delay`) before settling on the target. */
 export function spin(flap: Flap, seconds: number, delay = 0): void {
   const turn = flap.drum.length * flap.flipTime;
+  // Never delay a flip already under way: it would freeze the leaf half-folded.
+  if (flap.progress > 0) delay = 0;
   flap.spins = Math.round(seconds / turn);
   flap.delay = Math.max(flap.delay, delay);
 }
